@@ -416,9 +416,41 @@
     .emoji-bg .hide-sm,.cover-emojis .hide-sm{display:none}
   }
 
+  /* ---------- background music toggle ---------- */
+  .music-hint{margin-top:14px; font-size:.92rem; font-weight:700; color:var(--ink-soft)}
+  #musicToggle{
+    position:fixed; z-index:70;
+    right:16px;
+    bottom:calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    display:inline-flex; align-items:center; gap:8px;
+    min-height:52px; padding:12px 20px 12px 16px;
+    border-radius:999px; border:2px solid var(--blush-2);
+    background:rgba(255,253,249,.94); color:var(--rose-deep);
+    font-family:"Outfit",system-ui,sans-serif; font-size:1rem; font-weight:800;
+    box-shadow:0 12px 26px rgba(168,58,78,.22);
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transition:transform .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #musicToggle:hover{transform:translateY(-2px); border-color:var(--rose-soft)}
+  #musicToggle .music-emoji{font-size:1.35rem; line-height:1}
+  #musicToggle.playing{background:var(--blush); border-color:var(--rose-soft)}
+  #musicToggle.playing .music-emoji{animation:musicBob 1.1s ease-in-out infinite alternate}
+  #musicToggle .music-notes{position:absolute; top:-14px; right:14px; font-size:.85rem; opacity:0; pointer-events:none}
+  #musicToggle.playing .music-notes{animation:notesFloat 2.2s ease-out infinite}
+  @keyframes musicBob{from{transform:translateY(-2px) rotate(-7deg)} to{transform:translateY(2px) rotate(7deg)}}
+  @keyframes notesFloat{
+    0%{transform:translateY(6px); opacity:0}
+    25%{opacity:.95}
+    100%{transform:translateY(-16px) translateX(-8px); opacity:0}
+  }
+  @media (max-width:520px){
+    #musicToggle{right:12px; min-height:50px; padding:11px 17px 11px 14px; font-size:.96rem}
+  }
+
   @media (prefers-reduced-motion: reduce){
     html{scroll-behavior:auto}
-    .seal,.lights i,.bg-decor .deco,.emoji-bg span,.cover-emojis span{animation:none}
+    .seal,.lights i,.bg-decor .deco,.emoji-bg span,.cover-emojis span,
+    #musicToggle.playing .music-emoji,#musicToggle.playing .music-notes{animation:none}
     #cover{transition:none}
     .btn:hover{transform:none}
   }
@@ -494,6 +526,7 @@
     <div>
       <button class="open-btn" id="openBtn" type="button">Open the invitation</button>
     </div>
+    <p class="music-hint">🎵 with a little soft music</p>
     <p class="cover-date">Sunday, 31 January 2027 <span>&middot;</span> 6:00&ndash;9:00 PM <span>&middot;</span> Chennai</p>
   </div>
 </div>
@@ -701,14 +734,198 @@
   </footer>
 </main>
 
+<button id="musicToggle" type="button" aria-pressed="false" aria-label="Play background music">
+  <span class="music-emoji" id="musicEmoji" aria-hidden="true">🎵</span>
+  <span id="musicLabel">Music</span>
+  <span class="music-notes" aria-hidden="true">♪ ♫</span>
+</button>
+
 <script>
 (function(){
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* ---------- cute background music (original, generated in-page) ----------
+     A gentle music-box melody with soft arpeggio accompaniment, composed
+     for this invitation and played with the Web Audio API — no audio
+     file, nothing copyrighted. Browsers block autoplay, so it starts on
+     the guest's tap ("Open the invitation" or the music button). */
+  var MUSIC_VOLUME = 0.12; /* soft background level, roughly -18 dB */
+  var BEAT = 0.56;         /* slow, dreamy tempo; 8 bars ≈ 18s loop */
+  /* 8 bars in C major: C – Am – F – G – C – Am – F – C.
+     Each bar: bass root, arpeggio tones, and melody [midi, beats] (0 = rest). */
+  var MUSIC_BARS = [
+    { bass:48, arp:[60,64,67,72], mel:[[76,1],[79,1],[81,1],[79,1]] },
+    { bass:45, arp:[57,60,64,69], mel:[[76,1.5],[74,.5],[72,1],[74,1]] },
+    { bass:41, arp:[53,57,60,65], mel:[[77,1],[76,1],[74,1],[72,1]] },
+    { bass:43, arp:[55,59,62,67], mel:[[74,2],[71,1],[74,1]] },
+    { bass:48, arp:[60,64,67,72], mel:[[76,1],[79,1],[84,1.5],[79,.5]] },
+    { bass:45, arp:[57,60,64,69], mel:[[81,1],[79,1],[76,1],[74,1]] },
+    { bass:41, arp:[53,57,60,65], mel:[[77,1.5],[76,.5],[74,1],[71,1]] },
+    { bass:48, arp:[60,64,67,72], mel:[[72,3],[0,1]] }
+  ];
+  var ARP_PATTERN = [0,1,2,3,2,1,2,3];
+
+  var audioCtx = null, masterGain = null, musicBus = null;
+  var musicOn = false;        /* music is playing / meant to be playing */
+  var musicMutedByGuest = false;
+  var schedulerTimer = null, nextBarTime = 0, barIndex = 0;
+  var activeSources = [];
+  var musicGeneration = 0;    /* invalidates stale fade-out/stop timers */
+
+  var musicToggle = document.getElementById("musicToggle");
+  var musicEmoji = document.getElementById("musicEmoji");
+
+  function midiHz(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  function ensureAudio(){
+    if(audioCtx) return true;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return false;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0;
+    /* a whisper of feedback delay for music-box warmth */
+    musicBus = audioCtx.createGain();
+    var delay = audioCtx.createDelay(1);
+    delay.delayTime.value = BEAT * 0.75;
+    var feedback = audioCtx.createGain(); feedback.gain.value = 0.24;
+    var wet = audioCtx.createGain(); wet.gain.value = 0.16;
+    musicBus.connect(masterGain);
+    musicBus.connect(delay);
+    delay.connect(feedback); feedback.connect(delay);
+    delay.connect(wet); wet.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+    return true;
+  }
+
+  /* one soft note: sine fundamental + faint high harmonic, long decay */
+  function playNote(midi, at, peak, decay, type){
+    var osc = audioCtx.createOscillator();
+    osc.type = type || "sine";
+    osc.frequency.value = midiHz(midi);
+    var gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(peak, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    osc.connect(gain); gain.connect(musicBus);
+    osc.start(at); osc.stop(at + decay + 0.05);
+    activeSources.push(osc);
+    osc.onended = function(){
+      var i = activeSources.indexOf(osc);
+      if(i >= 0) activeSources.splice(i, 1);
+    };
+    if(type !== "triangle"){
+      var harm = audioCtx.createOscillator();
+      harm.type = "sine";
+      harm.frequency.value = midiHz(midi) * 3;
+      var harmGain = audioCtx.createGain();
+      harmGain.gain.setValueAtTime(0, at);
+      harmGain.gain.linearRampToValueAtTime(peak * 0.18, at + 0.008);
+      harmGain.gain.exponentialRampToValueAtTime(0.0001, at + decay * 0.45);
+      harm.connect(harmGain); harmGain.connect(musicBus);
+      harm.start(at); harm.stop(at + decay * 0.45 + 0.05);
+      activeSources.push(harm);
+      harm.onended = function(){
+        var i = activeSources.indexOf(harm);
+        if(i >= 0) activeSources.splice(i, 1);
+      };
+    }
+  }
+
+  function scheduleBar(bar, at){
+    /* soft bass root on beat one */
+    playNote(bar.bass, at, 0.30, 2.4, "triangle");
+    /* gentle eighth-note arpeggio */
+    for(var i=0;i<8;i++){
+      playNote(bar.arp[ARP_PATTERN[i]], at + i * BEAT / 2, 0.16, 1.3, "sine");
+    }
+    /* the music-box melody on top */
+    var t = at;
+    for(var j=0;j<bar.mel.length;j++){
+      var midi = bar.mel[j][0], beats = bar.mel[j][1];
+      if(midi > 0) playNote(midi, t, 0.42, Math.max(1.6, beats * BEAT * 1.7), "sine");
+      t += beats * BEAT;
+    }
+  }
+
+  function schedulerTick(){
+    while(nextBarTime < audioCtx.currentTime + 0.7){
+      scheduleBar(MUSIC_BARS[barIndex], nextBarTime);
+      barIndex = (barIndex + 1) % MUSIC_BARS.length;
+      nextBarTime += 4 * BEAT;
+    }
+  }
+
+  function updateMusicUI(){
+    musicToggle.classList.toggle("playing", musicOn);
+    musicToggle.setAttribute("aria-pressed", musicOn ? "true" : "false");
+    musicToggle.setAttribute("aria-label", musicOn ? "Mute background music" : "Play background music");
+    musicEmoji.textContent = musicOn ? "🎵" : "🔇";
+  }
+
+  function startMusic(){
+    if(musicOn && schedulerTimer) return; /* never stack overlapping loops */
+    if(!ensureAudio()) return;
+    musicOn = true;
+    musicMutedByGuest = false;
+    musicGeneration++;
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    var now = audioCtx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+    masterGain.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + 1.6); /* gentle fade-in */
+    if(!schedulerTimer){
+      if(nextBarTime < now + 0.05) nextBarTime = now + 0.08;
+      schedulerTick();
+      schedulerTimer = setInterval(schedulerTick, 220);
+    }
+    updateMusicUI();
+  }
+
+  function stopMusic(){
+    if(!musicOn && !schedulerTimer) { updateMusicUI(); return; }
+    musicOn = false;
+    musicMutedByGuest = true;
+    var gen = ++musicGeneration;
+    if(schedulerTimer){ clearInterval(schedulerTimer); schedulerTimer = null; }
+    if(audioCtx && masterGain){
+      var now = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+      masterGain.gain.linearRampToValueAtTime(0, now + 0.45); /* gentle fade-out */
+      setTimeout(function(){
+        if(gen !== musicGeneration) return; /* guest turned it back on */
+        var sources = activeSources.slice();
+        activeSources = [];
+        for(var i=0;i<sources.length;i++){
+          try { sources[i].stop(); } catch(e) {}
+        }
+        nextBarTime = 0;
+        if(audioCtx.state === "running") audioCtx.suspend();
+      }, 520);
+    }
+    updateMusicUI();
+  }
+
+  musicToggle.addEventListener("click", function(){
+    if(musicOn) stopMusic(); else startMusic();
+  });
+
+  /* pause while the tab is hidden, resume when the guest returns */
+  document.addEventListener("visibilitychange", function(){
+    if(!audioCtx) return;
+    if(document.hidden){
+      if(musicOn && audioCtx.state === "running") audioCtx.suspend();
+    } else if(musicOn && audioCtx.state === "suspended"){
+      audioCtx.resume();
+    }
+  });
+
   /* ---------- cover ---------- */
   var cover = document.getElementById("cover");
   function openInvitation(){
+    if(!musicMutedByGuest) startMusic(); /* this tap is the gesture browsers require */
     cover.classList.add("open");
     document.body.classList.remove("locked");
     burstHearts(window.innerWidth/2, window.innerHeight/2, 26);
