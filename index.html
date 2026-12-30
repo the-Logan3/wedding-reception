@@ -644,7 +644,7 @@
       <button id="heartBtn" type="button" aria-label="Tap to send Logesh and Gayathri a heart">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
       </button>
-      <p class="love-count"><span id="loveCount">0</span> <span id="loveNoun">hearts</span> sent</p>
+      <p class="love-count"><span id="loveCount">0</span> <span id="loveNoun">hearts</span> from our guests</p>
       <p class="love-msg" id="loveMsg" aria-live="polite">Every tap sends a little love our way.</p>
     </div>
   </section>
@@ -1078,8 +1078,41 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   });
 
-  /* ---------- shower love ---------- */
-  var loveCount = 0;
+  /* ---------- shower love (shared heart counter) ----------
+     The total lives on a tiny public counter service so every guest
+     sees the same number: GET on load, HIT on each tap. Any failure
+     just leaves the animation and the last known count in place. */
+  var HEARTS_GET = "https://abacus.jasoncameron.dev/get/logesh-gayathri-reception/hearts-2027";
+  var HEARTS_HIT = "https://abacus.jasoncameron.dev/hit/logesh-gayathri-reception/hearts-2027";
+  var loveCount = null;  /* shared total; null until the first fetch lands */
+  var myHearts = 0;      /* hearts tapped in this visit, for the messages */
+  function renderHearts(){
+    if(loveCount === null) return;
+    document.getElementById("loveCount").textContent = loveCount.toLocaleString("en-IN");
+    document.getElementById("loveNoun").textContent = loveCount === 1 ? "heart" : "hearts";
+  }
+  function fetchHearts(url){
+    if(!window.fetch) return;
+    fetch(url, { cache: "no-store" })
+      .then(function(res){
+        if(res.status === 404){           /* key not created yet */
+          if(loveCount === null) loveCount = 0;
+          renderHearts();
+          return null;
+        }
+        if(!res.ok) throw new Error("counter unavailable");
+        return res.json();
+      })
+      .then(function(data){
+        if(data && typeof data.value === "number"){
+          /* never let a slow response move the total backwards */
+          loveCount = loveCount === null ? data.value : Math.max(loveCount, data.value);
+          renderHearts();
+        }
+      })
+      .catch(function(){ /* offline or counter down: keep the page as-is */ });
+  }
+  fetchHearts(HEARTS_GET);
   var loveMsgs = [
     [1,   "One heart received — thank you!"],
     [5,   "Five hearts! We feel so loved."],
@@ -1092,11 +1125,12 @@
   ];
   var loveBox = document.getElementById("loveBox");
   document.getElementById("heartBtn").addEventListener("click", function(e){
-    loveCount++;
-    document.getElementById("loveCount").textContent = loveCount;
-    document.getElementById("loveNoun").textContent = loveCount === 1 ? "heart" : "hearts";
+    myHearts++;
+    loveCount = (loveCount === null ? 0 : loveCount) + 1;  /* optimistic; reconciled below */
+    renderHearts();
+    fetchHearts(HEARTS_HIT);
     for(var i=0;i<loveMsgs.length;i++){
-      if(loveCount === loveMsgs[i][0]) document.getElementById("loveMsg").textContent = loveMsgs[i][1];
+      if(myHearts === loveMsgs[i][0]) document.getElementById("loveMsg").textContent = loveMsgs[i][1];
     }
     if(!reduced){
       var btnRect = e.currentTarget.getBoundingClientRect();
