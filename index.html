@@ -251,6 +251,17 @@
   .wa-btn:hover{background:#178a44}
   .wa-btn svg{width:24px; height:24px; flex:none}
   .wa-btn small{display:block; font-family:"Outfit",system-ui,sans-serif; font-weight:700; font-size:.95rem; opacity:.95}
+  .rsvp-live{
+    display:none; align-items:center; gap:7px; margin-top:16px;
+    background:rgba(255,253,249,.94); border:1.5px solid var(--line); border-radius:999px;
+    padding:9px 20px; font-weight:700; color:var(--ink-soft);
+    box-shadow:0 8px 20px rgba(168,58,78,.10);
+  }
+  .rsvp-live.show{display:inline-flex}
+  .rsvp-live strong{color:var(--rose-deep); font-size:1.12rem; font-variant-numeric:tabular-nums}
+  .rsvp-counted{display:none; margin-top:16px; background:var(--sage-soft); border:1.5px solid #c3d6b8;
+    color:var(--sage-deep); font-weight:800; border-radius:14px; padding:12px 16px; text-align:center; line-height:1.55}
+  .rsvp-counted.show{display:block}
 
   /* footer */
   footer{margin-top:56px; text-align:center}
@@ -836,6 +847,7 @@
       <span class="script">will you be there?</span>
       <h2 id="rsvpTitle">RSVP</h2>
       <p>Fill this in and send it to us on WhatsApp — it takes ten seconds, promise.</p>
+      <p class="rsvp-live" id="rsvpLive" aria-live="polite">💌 <strong id="rsvpGuestTotal">0</strong> <span id="rsvpGuestNoun">guests</span> joining us so far &middot; <span id="rsvpReplyTotal">0</span> <span id="rsvpReplyNoun">replies</span> received</p>
     </div>
     <form class="rsvp" id="rsvpForm" novalidate>
       <div class="field">
@@ -882,17 +894,18 @@
 
       <p class="form-error" id="formError" role="alert"></p>
 
-      <p class="wa-note">Send your RSVP on WhatsApp to either of us:</p>
+      <p class="wa-note">Send your RSVP on WhatsApp to either of us:<br />Your reply is counted in our guest total when you tap either button.</p>
       <div class="wa-row">
-        <button class="wa-btn" type="button" data-wa="919688129127" aria-label="Send your RSVP to Logesh on WhatsApp">
+        <button class="wa-btn" type="button" data-wa="919688129127" data-recipient="Logesh" aria-label="Send your RSVP to Logesh on WhatsApp">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.14-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.5 0 1.47 1.07 2.9 1.22 3.1.15.2 2.11 3.22 5.1 4.51.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35zM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 1 1 8.38 4.63zm0-21.79C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.9 11.9 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.9C23.94 5.34 18.6 0 12.05 0z"/></svg>
           <span>RSVP to Logesh<small>on WhatsApp</small></span>
         </button>
-        <button class="wa-btn" type="button" data-wa="918072940824" aria-label="Send your RSVP to Gayathri on WhatsApp">
+        <button class="wa-btn" type="button" data-wa="918072940824" data-recipient="Gayathri" aria-label="Send your RSVP to Gayathri on WhatsApp">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.14-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.5 0 1.47 1.07 2.9 1.22 3.1.15.2 2.11 3.22 5.1 4.51.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35zM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 1 1 8.38 4.63zm0-21.79C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.9 11.9 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.9C23.94 5.34 18.6 0 12.05 0z"/></svg>
           <span>RSVP to Gayathri<small>on WhatsApp</small></span>
         </button>
       </div>
+      <p class="rsvp-counted" id="rsvpCounted" aria-live="polite"></p>
     </form>
   </section>
 
@@ -1335,10 +1348,96 @@
     }
   });
 
-  /* ---------- RSVP via WhatsApp ---------- */
+  /* ---------- RSVP via WhatsApp, counted on the button tap ----------
+     Typing in the form counts nothing. Only tapping "RSVP to Logesh"
+     or "RSVP to Gayathri" (with a valid name + yes/no) records the
+     reply, then WhatsApp opens exactly as before. Totals live on the
+     same public counter service as the heart counter, so the count
+     is shared by every guest on both the Space and the public page:
+       rsvp-guests-2027        attending headcount (hits = guest count)
+       rsvp-replies-2027       replies received, yes + no
+       rsvp-no-2027            "can't make it" replies
+       rsvp-via-logesh-2027    replies sent to Logesh
+       rsvp-via-gayathri-2027  replies sent to Gayathri
+     Only these totals are stored — names and messages travel in the
+     WhatsApp message itself, nowhere else. Recording is fire-and-
+     forget with keepalive, and WhatsApp opens even if it fails. */
   var form = document.getElementById("rsvpForm");
   var err = document.getElementById("formError");
-  function sendRsvp(number){
+  var RSVP_BASE = "https://abacus.jasoncameron.dev";
+  var RSVP_NS = "logesh-gayathri-reception";
+  var RSVP_KEYS = {
+    guests: "rsvp-guests-2027",
+    replies: "rsvp-replies-2027",
+    declines: "rsvp-no-2027",
+    Logesh: "rsvp-via-logesh-2027",
+    Gayathri: "rsvp-via-gayathri-2027"
+  };
+  var rsvpTotals = { guests: null, replies: null }; /* null until loaded */
+  var countedThisVisit = {}; /* names already counted in this visit */
+  function rsvpUrl(action, key){ return RSVP_BASE + "/" + action + "/" + RSVP_NS + "/" + key; }
+  function renderRsvpTotals(){
+    if(rsvpTotals.guests === null || rsvpTotals.replies === null) return;
+    document.getElementById("rsvpGuestTotal").textContent = rsvpTotals.guests.toLocaleString("en-IN");
+    document.getElementById("rsvpGuestNoun").textContent = rsvpTotals.guests === 1 ? "guest" : "guests";
+    document.getElementById("rsvpReplyTotal").textContent = rsvpTotals.replies.toLocaleString("en-IN");
+    document.getElementById("rsvpReplyNoun").textContent = rsvpTotals.replies === 1 ? "reply" : "replies";
+    document.getElementById("rsvpLive").classList.add("show");
+  }
+  function noteRsvpValue(which, value){
+    if(typeof value !== "number") return;
+    /* parallel hits can land out of order; never move a total backwards */
+    rsvpTotals[which] = rsvpTotals[which] === null ? value : Math.max(rsvpTotals[which], value);
+    renderRsvpTotals();
+  }
+  function loadRsvpTotal(which){
+    if(!window.fetch) return;
+    fetch(rsvpUrl("get", RSVP_KEYS[which]), { cache: "no-store" })
+      .then(function(res){
+        if(res.status === 404) return { value: 0 }; /* not created yet = zero */
+        if(!res.ok) throw new Error("counter unavailable");
+        return res.json();
+      })
+      .then(function(data){ if(data) noteRsvpValue(which, data.value); })
+      .catch(function(){ /* offline or counter down: pill stays hidden */ });
+  }
+  loadRsvpTotal("guests");
+  loadRsvpTotal("replies");
+  function hitRsvpCounter(key, times, which){
+    for(var i = 0; i < times; i++){
+      (function(){
+        var url = rsvpUrl("hit", key);
+        if(window.fetch){
+          fetch(url, { cache: "no-store", keepalive: true })
+            .then(function(res){ return res.ok ? res.json() : null; })
+            .then(function(data){ if(data && which) noteRsvpValue(which, data.value); })
+            .catch(function(){ /* WhatsApp still opens; total catches up on reload */ });
+        } else {
+          var beacon = new Image(); /* last-resort fire-and-forget GET */
+          beacon.src = url;
+        }
+      })();
+    }
+  }
+  /* Returns true when this tap was counted, false when the same name
+     was already counted in this visit (WhatsApp still opens). */
+  function recordRsvp(name, attending, guestCount, recipient){
+    var fingerprint = name.toLowerCase().replace(/\s+/g, " ");
+    if(countedThisVisit[fingerprint]) return false;
+    countedThisVisit[fingerprint] = true;
+    try{
+      hitRsvpCounter(RSVP_KEYS.replies, 1, "replies");
+      if(RSVP_KEYS[recipient]) hitRsvpCounter(RSVP_KEYS[recipient], 1, null);
+      if(attending === "yes"){
+        hitRsvpCounter(RSVP_KEYS.guests, guestCount, "guests");
+      } else {
+        hitRsvpCounter(RSVP_KEYS.declines, 1, null);
+        if(rsvpTotals.guests === null) loadRsvpTotal("guests");
+      }
+    }catch(e){ /* recording must never block WhatsApp */ }
+    return true;
+  }
+  function sendRsvp(number, recipient){
     var name = document.getElementById("guestName").value.trim();
     var attendingEl = form.querySelector('input[name="attending"]:checked');
     var count = document.getElementById("guestCount").value;
@@ -1355,6 +1454,15 @@
       return;
     }
     err.classList.remove("show");
+    /* The tap is what counts: record the reply first, then open
+       WhatsApp below no matter how recording goes. */
+    var guestCount = Math.min(6, Math.max(1, parseInt(count, 10) || 1));
+    var counted = recordRsvp(name, attendingEl.value, guestCount, recipient);
+    var countedNote = document.getElementById("rsvpCounted");
+    countedNote.textContent = counted
+      ? "Thank you, " + name + "! Your RSVP is counted — WhatsApp is opening, just press send there to finish. 💌"
+      : "Your RSVP is already counted, so we won't count it twice — WhatsApp is opening again in case you need to resend it.";
+    countedNote.classList.add("show");
     var lines = ["Hello Logesh & Gayathri!", ""];
     if(attendingEl.value === "yes"){
       lines.push("This is " + name + ". I'd love to join your wedding reception on Sunday, 31 January 2027 (6–9 PM) at Zaitoon Signature, Nungambakkam, Chennai.");
@@ -1370,7 +1478,7 @@
   var waBtns = form.querySelectorAll("[data-wa]");
   for(var k=0;k<waBtns.length;k++){
     waBtns[k].addEventListener("click", (function(btn){
-      return function(){ sendRsvp(btn.getAttribute("data-wa")); };
+      return function(){ sendRsvp(btn.getAttribute("data-wa"), btn.getAttribute("data-recipient")); };
     })(waBtns[k]));
   }
   form.addEventListener("submit", function(e){ e.preventDefault(); });
